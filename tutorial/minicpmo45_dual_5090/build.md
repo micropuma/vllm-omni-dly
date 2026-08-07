@@ -126,4 +126,17 @@ PY
 
 当前 vLLM-Omni 版本名为 0.1.dev...，会对 vLLM 0.26.0 输出 major/minor 名称不一致 warning。这是版本名策略 warning；双卡文本和 TTS 请求已在该组合上验证成功。
 
-继续：[RUN_AND_TEST.md](RUN_AND_TEST.md)。
+继续：[RUN_AND_TEST.md](RUN_AND_TEST.md)。  
+
+## 5. 跑最简demo测试  
+
+参考 [offline推理demo](./offline/)
+
+## 6. 跑benchmark基准测试  
+
+参考 [testbench](./benchmark/)。注意，需要单独安装如下包：  
+```python
+pip install jiwer zhon
+```
+
+

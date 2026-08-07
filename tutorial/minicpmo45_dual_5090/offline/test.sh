@@ -47,7 +47,7 @@ fi
 
 python "$SCRIPT_DIR/offline.py" \
     --model /models/MiniCPM-o-4_5 \
-    --deploy-config "$SCRIPT_DIR/deploy.yaml" \
+    --deploy-config "$SCRIPT_DIR/../deploy.yaml" \
     --query-type use_image \
     --modalities text,audio \
     --output-dir "$OUTPUT_DIR" \
