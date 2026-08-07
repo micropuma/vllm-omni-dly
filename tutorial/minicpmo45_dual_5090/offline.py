@@ -295,13 +295,17 @@ def main(args):
         detokenize=True,
         repetition_penalty=1.1,
     )
-    # Stage 1 (talker / codec): max_tokens=1 satisfies the scheduler; produces
-    # discrete codec codes consumed by Stage 2.
+    # Stage 1 (talker / codec): generates discrete codec codes for Stage 2.
+    # In the 3-stage layout the codec model needs enough token budget to produce
+    # a complete speech sequence — max_tokens=1 would yield ~0.16 s of audio.
+    # The defaults match deploy.yaml stage_id:1 default_sampling_params.
     talker_sampling_params = SamplingParams(
         temperature=0.0,
         top_p=1.0,
         top_k=-1,
-        max_tokens=1,
+        min_tokens=50,
+        max_tokens=2048,
+        stop_token_ids=[1],
         seed=SEED,
         detokenize=False,
     )

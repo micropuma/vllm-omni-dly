@@ -7,7 +7,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-OUTPUT_DIR="/openbayes/home/workspace/logs"
+OUTPUT_DIR="/openbayes/home/workspace/vllm-omni-dly/tutorial/logs"
 CAT_IMG="/tmp/test_cat.jpg"
 
 echo "══════════════════════════════════════════════"
