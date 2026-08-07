@@ -1,8 +1,8 @@
 # Build vLLM-Omni From Source
 
-本记录使用官方兼容组合：vLLM v0.25.0 + 当前 vLLM-Omni 源码，面向 RTX 5090 x2 / CUDA 13.0。它取代旧 BUILD.md 中 v0.24.0 / RTX 3090 的环境记录。
+本记录使用官方兼容组合：vLLM v0.26.0 + 当前 vLLM-Omni 源码，面向 RTX 5090 x2 / CUDA 13.0。
 
-## 前提
+## 本地环境
 
     GPU: RTX 5090 x2
     CUDA toolkit: 13.0, CUDA_HOME=/usr/local/cuda
@@ -34,19 +34,25 @@ cd vllm-omni-dly
 uv venv --python 3.12 --seed
 source .venv/bin/activate
 
-# 先取得 v0.25.0 对齐的 PyTorch 和 Python 依赖。
+# 先取得 v0.26.0 对齐的 PyTorch 和 Python 依赖。
 # 下一节用源码构建版本覆盖 vLLM 本身。
-uv pip install vllm==0.25.0 --torch-backend=auto
+uv pip install vllm==0.26.0 --torch-backend=auto
+
+# vLLM 0.26.0 依赖 nvidia-cutlass-dsl 4.6.0，旧的 quack-kernels 0.5.x 与之不兼容
+# （cutlass.cute.core 移除了 ThrMma 属性），导致 kernel warmup 阶段
+# AttributeError: module 'cutlass.cute.core' has no attribute 'ThrMma'
+# 必须升级到 >=0.6.3：
+uv pip install 'quack-kernels>=0.6.3'
 ```
 
-克隆并固定 vLLM 源码。不要使用 v0.24.0：本次验证的 Omni 源码和官方安装路线以 v0.25.0 为基线。
+克隆并固定 vLLM 源码。本次验证的 Omni 源码和官方安装路线以 v0.26.0 为基线。
 
 ```bash
 cd /openbayes/home/workspace
 git clone https://github.com/vllm-project/vllm.git
 cd vllm
 git fetch --tags
-git checkout v0.25.0
+git checkout v0.26.0
 ```
 
 ## 2. 安装构建工具
@@ -94,24 +100,30 @@ print("torch:", torch.__version__, "cuda:", torch.cuda.is_available())
 PY
 ```
 
-预期至少显示 vllm 0.25.0 和 cuda=True。
+预期至少显示 vllm 0.26.0 和 cuda=True。
 
 ## 4. 安装当前 vLLM-Omni 源码
 
 ```bash
 cd /openbayes/home/workspace/vllm-omni-dly
-uv pip install -e '.[minicpmo,demo]'
+# 将 step-audio2 拆分出来单独安装——该依赖在 pyproject.toml 的 [dev] extras 中，
+# 并不存在 [minicpmo] extras，一次性 `-e '.[minicpmo,demo]'` 实际不会拉取 Token2Wav 所需组件。
+uv pip install -e '.[dev,demo]'
 
+# 验证：step-audio2 提供 flashcosyvoice（Stage 2 Token2Wav 的 HiFi-GAN vocoder）。
+# 缺失会导致 Stage 2 启动时 ModuleNotFoundError: No module named 'flashcosyvoice'
 python - <<'PY'
 import vllm
 import vllm_omni
 from stepaudio2 import Token2wav
+from flashcosyvoice.modules.hifigan import HiFTGenerator
 print("vllm:", vllm.__version__)
 print("vllm_omni: OK")
 print("Token2wav: OK")
+print("flashcosyvoice / HiFTGenerator: OK")
 PY
 ```
 
-当前 vLLM-Omni 版本名为 0.1.dev...，会对 vLLM 0.25.0 输出 major/minor 名称不一致 warning。这是版本名策略 warning；下一页的双卡文本和 TTS 请求已在该组合上验证成功。
+当前 vLLM-Omni 版本名为 0.1.dev...，会对 vLLM 0.26.0 输出 major/minor 名称不一致 warning。这是版本名策略 warning；双卡文本和 TTS 请求已在该组合上验证成功。
 
 继续：[RUN_AND_TEST.md](RUN_AND_TEST.md)。

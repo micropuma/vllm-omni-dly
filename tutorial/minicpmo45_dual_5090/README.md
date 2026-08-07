@@ -1,29 +1,91 @@
-# MiniCPM-o 4.5 on RTX 5090 x2
+# MiniCPM-o 4.5: Offline inference
 
-这是在 OpenBayes 双 RTX 5090（每张 32 GiB）上实际跑通 MiniCPM-o 4.5 的记录。
+Two-stage pipeline: **thinker** (multimodal understanding) → **talker + Token2Wav**
+(24 kHz speech). Deploy config auto-loads from
+`vllm_omni/deploy/minicpmo_4_5.yaml` (2-GPU default).
 
-    GPU 0: Thinker，多模态理解与文本生成
-    GPU 1: Talker，语音 token -> Token2Wav，24 kHz waveform
+## Setup
 
-vLLM-Omni 日志将前两部分显示为两个 vLLM engine stage；Token2Wav 以内嵌组件运行在 Stage 1。完整输出链路：
+- Install talker deps: `pip install stepaudio2-minicpmo`
+- `--trust-remote-code` is always passed by `end2end.py` (required for MiniCPMO)
+- See [stage configuration docs](https://docs.vllm.ai/projects/vllm-omni/en/latest/configuration/stage_configs/) for memory tuning
 
-    text / image / audio -> Thinker -> Talker -> Token2Wav -> WAV
+## Run examples
 
-- [BUILD_FROM_SOURCE.md](BUILD_FROM_SOURCE.md)：源码编译 vLLM v0.25.0 和安装当前 vLLM-Omni。
-- [RUN_AND_TEST.md](RUN_AND_TEST.md)：下载模型、启动双卡服务、验证文本与 TTS。
+### Single prompt
 
-| 项目 | 已验证值 |
-| --- | --- |
-| GPU | RTX 5090 x2，32 GiB / GPU |
-| CUDA | 13.0 |
-| Python | 3.12.13 |
-| PyTorch | 2.11.0+cu130 |
-| vLLM | v0.25.0，源码编译 |
-| 模型 | ModelScope OpenBMB/MiniCPM-o-4_5 |
+```bash
+cd examples/offline_inference/minicpmo
+bash run_single_prompt.sh
+```
 
-验证请求生成了 24 kHz、单声道、242,880 samples（10.12 秒）的 WAV。远端产物：
+### Multiple prompts
 
-    /openbayes/home/workspace/logs/minicpmo45-tts-response.json
-    /openbayes/home/workspace/logs/minicpmo45-tts.wav
+```bash
+bash run_multiple_prompts.sh
+```
 
-MiniCPM-o 4.5 是多模态理解与语音生成模型，不是图生图模型。图生图请使用 [single_gpu_bagel_img2img](../single_gpu_bagel_img2img/README.md)。
+### Thinker tensor parallel (3-GPU)
+
+```bash
+bash run_single_prompt_tp.sh
+```
+
+### Modality control
+
+Text-only (skip talker / no `<|tts_bos|>`):
+
+```bash
+python end2end.py --query-type use_audio --modalities text
+```
+
+Text + speech (default — appends `<|tts_bos|>`):
+
+```bash
+python end2end.py --query-type text --modalities text,audio
+```
+
+### Local media files
+
+```bash
+python end2end.py --query-type use_video --video-path /path/to/video.mp4
+python end2end.py --query-type use_image --image-path /path/to/image.jpg
+python end2end.py --query-type use_audio --audio-path /path/to/audio.wav
+python end2end.py --query-type use_mixed_modalities \
+    --video-path /path/to/video.mp4 \
+    --image-path /path/to/image.jpg \
+    --audio-path /path/to/audio.wav
+```
+
+Supported `--query-type` values:
+
+| Query type | Inputs |
+|---|---|
+| `text` | Text only |
+| `use_image` | Image + text |
+| `use_audio` | Audio + text |
+| `use_video` | Video + text |
+| `use_multi_audios` | Two audio clips |
+| `use_mixed_modalities` | Audio + image + video |
+
+### Custom deploy config
+
+```bash
+python end2end.py --query-type text \
+    --deploy-config /path/to/vllm_omni/deploy/minicpmo_4_5_8x4090.yaml
+```
+
+## Notes
+
+- Speech requires `<|tts_bos|>` on the assistant prefix (offline equivalent of
+  online `chat_template_kwargs.use_tts_template=true`). Without it, the talker
+  gets an empty TTS span.
+- Output WAV is **24 kHz mono**.
+- Placeholders in the prompt are MiniCPM-style:
+  `(<image>./</image>)`, `(<audio>./</audio>)`, `(<video>./</video>)`.
+- Default layout needs **2 GPUs**. Async chunking is off in the bundled YAMLs.
+
+## Online serving
+
+See [`examples/online_serving/minicpmo/`](../../online_serving/minicpmo/) and
+the recipe [`recipes/OpenBMB/MiniCPM-o-4_5.md`](../../../recipes/OpenBMB/MiniCPM-o-4_5.md).
