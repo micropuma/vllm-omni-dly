@@ -280,3 +280,5 @@ tests/.ci_generated/
 lance_compare/
 
 *.wav/
+
+traces/
